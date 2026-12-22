@@ -45,6 +45,8 @@ function WebGLShadowMap( renderer, objects, capabilities ) {
 		_distanceMaterial = new MeshDistanceMaterial(),
 
 		_materialCache = {},
+		_materials = {},
+		_materialRegistry = new FinalizationRegistry( ( id ) => delete _materials[ id ] ),
 
 		_maxTextureSize = capabilities.maxTextureSize;
 
@@ -470,6 +472,13 @@ function WebGLShadowMap( renderer, objects, capabilities ) {
 					materialsForVariant[ keyB ] = cachedMaterial;
 					material.addEventListener( 'dispose', onMaterialDispose );
 
+					if ( _materials[ material.id ] === undefined ) {
+
+						_materials[ material.id ] = new WeakRef( material );
+						_materialRegistry.register( material, material.id, material );
+
+					}
+
 				}
 
 				result = cachedMaterial;
@@ -583,9 +592,16 @@ function WebGLShadowMap( renderer, objects, capabilities ) {
 
 	function onMaterialDispose( event ) {
 
-		const material = event.target;
+		destroyShadowMaterials( event.target );
+
+	}
+
+	function destroyShadowMaterials( material ) {
 
 		material.removeEventListener( 'dispose', onMaterialDispose );
+
+		delete _materials[ material.id ];
+		_materialRegistry.unregister( material );
 
 		// make sure to remove the unique distance/depth materials used for shadow map rendering
 
@@ -593,7 +609,7 @@ function WebGLShadowMap( renderer, objects, capabilities ) {
 
 			const cache = _materialCache[ id ];
 
-			const uuid = event.target.uuid;
+			const uuid = material.uuid;
 
 			if ( uuid in cache ) {
 
@@ -606,6 +622,18 @@ function WebGLShadowMap( renderer, objects, capabilities ) {
 		}
 
 	}
+
+	this.dispose = function () {
+
+		for ( const id in _materials ) {
+
+			const material = _materials[ id ].deref();
+
+			if ( material !== undefined ) destroyShadowMaterials( material );
+
+		}
+
+	};
 
 }
 
