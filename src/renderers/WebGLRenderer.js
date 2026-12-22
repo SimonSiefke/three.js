@@ -2033,11 +2033,14 @@ class WebGLRenderer {
 
 			}
 
-			if ( currentRenderState.state.transmissionRenderTarget[ camera.id ] === undefined ) {
+			const transmissionRenderTargets = currentRenderState.state.transmissionRenderTargets;
+			let transmissionRenderTarget = transmissionRenderTargets.get( camera );
+
+			if ( transmissionRenderTarget === undefined ) {
 
 				const hasHalfFloatSupport = extensions.has( 'EXT_color_buffer_half_float' ) || extensions.has( 'EXT_color_buffer_float' );
 
-				currentRenderState.state.transmissionRenderTarget[ camera.id ] = new WebGLRenderTarget( 1, 1, {
+				transmissionRenderTarget = new WebGLRenderTarget( 1, 1, {
 					generateMipmaps: true,
 					type: hasHalfFloatSupport ? HalfFloatType : UnsignedByteType,
 					minFilter: LinearMipmapLinearFilter,
@@ -2050,6 +2053,8 @@ class WebGLRenderer {
 					colorSpace: ColorManagement.workingColorSpace,
 				} );
 
+				transmissionRenderTargets.set( camera, transmissionRenderTarget );
+
 				// debug
 
 				/*
@@ -2061,8 +2066,6 @@ class WebGLRenderer {
 				*/
 
 			}
-
-			const transmissionRenderTarget = currentRenderState.state.transmissionRenderTarget[ camera.id ];
 
 			const activeViewport = camera.viewport || _currentViewport;
 			transmissionRenderTarget.setSize( activeViewport.z * _this.transmissionResolutionScale, activeViewport.w * _this.transmissionResolutionScale );
@@ -2794,7 +2797,7 @@ class WebGLRenderer {
 
 				}
 
-				materials.refreshMaterialUniforms( m_uniforms, material, _pixelRatio, _height, currentRenderState.state.transmissionRenderTarget[ camera.id ] );
+				materials.refreshMaterialUniforms( m_uniforms, material, _pixelRatio, _height, currentRenderState.state.transmissionRenderTargets.get( camera ) );
 
 				// light probe volume
 
