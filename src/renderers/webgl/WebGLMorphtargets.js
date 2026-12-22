@@ -5,6 +5,10 @@ import { Vector2 } from '../../math/Vector2.js';
 
 function WebGLMorphtargets( gl, capabilities, textures ) {
 
+	const geometries = {};
+
+	const registry = new FinalizationRegistry( ( id ) => delete geometries[ id ] );
+
 	const morphTextures = new WeakMap();
 	const morph = new Vector4();
 
@@ -114,17 +118,14 @@ function WebGLMorphtargets( gl, capabilities, textures ) {
 
 			morphTextures.set( geometry, entry );
 
-			function disposeTexture() {
+			if ( geometries[ geometry.id ] === undefined ) {
 
-				texture.dispose();
+				geometry.addEventListener( 'dispose', onGeometryDispose );
 
-				morphTextures.delete( geometry );
-
-				geometry.removeEventListener( 'dispose', disposeTexture );
+				geometries[ geometry.id ] = new WeakRef( geometry );
+				registry.register( geometry, geometry.id, geometry );
 
 			}
-
-			geometry.addEventListener( 'dispose', disposeTexture );
 
 		}
 
@@ -156,9 +157,40 @@ function WebGLMorphtargets( gl, capabilities, textures ) {
 
 	}
 
+	function onGeometryDispose( event ) {
+
+		destroyMorphTexture( event.target );
+
+	}
+
+	function destroyMorphTexture( geometry ) {
+
+		geometry.removeEventListener( 'dispose', onGeometryDispose );
+
+		delete geometries[ geometry.id ];
+		registry.unregister( geometry );
+
+		morphTextures.get( geometry ).texture.dispose();
+		morphTextures.delete( geometry );
+
+	}
+
+	function dispose() {
+
+		for ( const id in geometries ) {
+
+			const geometry = geometries[ id ].deref();
+
+			if ( geometry !== undefined ) destroyMorphTexture( geometry );
+
+		}
+
+	}
+
 	return {
 
-		update: update
+		update: update,
+		dispose: dispose
 
 	};
 

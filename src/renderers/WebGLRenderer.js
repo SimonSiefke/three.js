@@ -307,6 +307,9 @@ class WebGLRenderer {
 		let _isContextLost = false;
 		let _nodesHandler = null;
 
+		const _materials = {};
+		const _materialRegistry = new FinalizationRegistry( ( id ) => delete _materials[ id ] );
+
 		let _scratchFramebuffer = null;
 		let _srcFramebuffer = null;
 		let _dstFramebuffer = null;
@@ -1106,6 +1109,17 @@ class WebGLRenderer {
 			renderLists.dispose();
 			renderStates.dispose();
 			textures.dispose();
+
+			for ( const id in _materials ) {
+
+				const material = _materials[ id ].deref();
+
+				if ( material !== undefined ) destroyMaterial( material );
+
+			}
+
+			shadowMap.dispose();
+			morphtargets.dispose();
 			properties.dispose();
 			environments.dispose();
 			objects.dispose();
@@ -1165,17 +1179,18 @@ class WebGLRenderer {
 
 		function onMaterialDispose( event ) {
 
-			const material = event.target;
-
-			material.removeEventListener( 'dispose', onMaterialDispose );
-
-			deallocateMaterial( material );
+			destroyMaterial( event.target );
 
 		}
 
 		// Buffer deallocation
 
-		function deallocateMaterial( material ) {
+		function destroyMaterial( material ) {
+
+			material.removeEventListener( 'dispose', onMaterialDispose );
+
+			delete _materials[ material.id ];
+			_materialRegistry.unregister( material );
 
 			releaseMaterialProgramReferences( material );
 
@@ -2248,6 +2263,13 @@ class WebGLRenderer {
 				// new material
 
 				material.addEventListener( 'dispose', onMaterialDispose );
+
+				if ( _materials[ material.id ] === undefined ) {
+
+					_materials[ material.id ] = new WeakRef( material );
+					_materialRegistry.register( material, material.id, material );
+
+				}
 
 				programs = new Map();
 				materialProperties.programs = programs;

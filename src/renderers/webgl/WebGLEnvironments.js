@@ -4,6 +4,10 @@ import { WebGLCubeRenderTarget } from '../WebGLCubeRenderTarget.js';
 
 function WebGLEnvironments( renderer ) {
 
+	const textures = {};
+
+	const registry = new FinalizationRegistry( ( id ) => delete textures[ id ] );
+
 	let cubeMaps = new WeakMap();
 	let pmremMaps = new WeakMap();
 
@@ -46,7 +50,7 @@ function WebGLEnvironments( renderer ) {
 						renderTarget.fromEquirectangularTexture( renderer, texture );
 						cubeMaps.set( texture, renderTarget );
 
-						texture.addEventListener( 'dispose', onCubemapDispose );
+						track( texture );
 
 						return mapTextureMapping( renderTarget.texture, texture.mapping );
 
@@ -115,7 +119,7 @@ function WebGLEnvironments( renderer ) {
 
 							pmremMaps.set( texture, renderTarget );
 
-							texture.addEventListener( 'dispose', onPMREMDispose );
+							track( texture );
 
 							return renderTarget.texture;
 
@@ -170,11 +174,29 @@ function WebGLEnvironments( renderer ) {
 
 	}
 
-	function onCubemapDispose( event ) {
+	function track( texture ) {
 
-		const texture = event.target;
+		if ( textures[ texture.id ] !== undefined ) return;
 
-		texture.removeEventListener( 'dispose', onCubemapDispose );
+		texture.addEventListener( 'dispose', onTextureDispose );
+
+		textures[ texture.id ] = new WeakRef( texture );
+		registry.register( texture, texture.id, texture );
+
+	}
+
+	function onTextureDispose( event ) {
+
+		destroyEnvironment( event.target );
+
+	}
+
+	function destroyEnvironment( texture ) {
+
+		texture.removeEventListener( 'dispose', onTextureDispose );
+
+		delete textures[ texture.id ];
+		registry.unregister( texture );
 
 		const cubemap = cubeMaps.get( texture );
 
@@ -184,14 +206,6 @@ function WebGLEnvironments( renderer ) {
 			cubemap.dispose();
 
 		}
-
-	}
-
-	function onPMREMDispose( event ) {
-
-		const texture = event.target;
-
-		texture.removeEventListener( 'dispose', onPMREMDispose );
 
 		const pmrem = pmremMaps.get( texture );
 
@@ -205,6 +219,14 @@ function WebGLEnvironments( renderer ) {
 	}
 
 	function dispose() {
+
+		for ( const id in textures ) {
+
+			const texture = textures[ id ].deref();
+
+			if ( texture !== undefined ) destroyEnvironment( texture );
+
+		}
 
 		cubeMaps = new WeakMap();
 		pmremMaps = new WeakMap();
