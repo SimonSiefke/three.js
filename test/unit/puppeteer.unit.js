@@ -60,8 +60,7 @@ function main() {
 			'--disable-vulkan-surface',
 			'--ignore-gpu-blocklist',
 			'--disable-gpu-driver-bug-workarounds',
-			'--no-sandbox',
-			'--js-flags=--expose-gc'
+			'--no-sandbox'
 		];
 
 		let testPage = '';

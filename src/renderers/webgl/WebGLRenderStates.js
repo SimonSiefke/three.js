@@ -61,7 +61,8 @@ function WebGLRenderState( extensions ) {
 
 		lights: lights,
 
-		transmissionRenderTargets: new WeakMap(), // keyed by camera
+		transmissionRenderTargets: [], // one per view
+		transmissionRenderTarget: null, // the one of the current view
 		textureUnits: 0
 	};
 

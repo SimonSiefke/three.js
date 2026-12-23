@@ -1785,7 +1785,7 @@ class WebGLRenderer {
 
 							const camera2 = cameras[ i ];
 
-							renderTransmissionPass( opaqueObjects, transmissiveObjects, scene, camera2 );
+							renderTransmissionPass( opaqueObjects, transmissiveObjects, scene, camera2, i );
 
 						}
 
@@ -1796,6 +1796,8 @@ class WebGLRenderer {
 					for ( let i = 0, l = cameras.length; i < l; i ++ ) {
 
 						const camera2 = cameras[ i ];
+
+						currentRenderState.state.transmissionRenderTarget = currentRenderState.state.transmissionRenderTargets[ i ];
 
 						renderScene( currentRenderList, scene, camera2, camera2.viewport );
 
@@ -2023,7 +2025,7 @@ class WebGLRenderer {
 
 		}
 
-		function renderTransmissionPass( opaqueObjects, transmissiveObjects, scene, camera ) {
+		function renderTransmissionPass( opaqueObjects, transmissiveObjects, scene, camera, viewIndex = 0 ) {
 
 			const overrideMaterial = scene.isScene === true ? scene.overrideMaterial : null;
 
@@ -2033,14 +2035,16 @@ class WebGLRenderer {
 
 			}
 
-			const transmissionRenderTargets = currentRenderState.state.transmissionRenderTargets;
-			let transmissionRenderTarget = transmissionRenderTargets.get( camera );
+			// The render target is redrawn in every pass so it can be shared by all cameras. Only the
+			// views of an array camera need separate render targets.
 
-			if ( transmissionRenderTarget === undefined ) {
+			const transmissionRenderTargets = currentRenderState.state.transmissionRenderTargets;
+
+			if ( transmissionRenderTargets[ viewIndex ] === undefined ) {
 
 				const hasHalfFloatSupport = extensions.has( 'EXT_color_buffer_half_float' ) || extensions.has( 'EXT_color_buffer_float' );
 
-				transmissionRenderTarget = new WebGLRenderTarget( 1, 1, {
+				transmissionRenderTargets[ viewIndex ] = new WebGLRenderTarget( 1, 1, {
 					generateMipmaps: true,
 					type: hasHalfFloatSupport ? HalfFloatType : UnsignedByteType,
 					minFilter: LinearMipmapLinearFilter,
@@ -2053,8 +2057,6 @@ class WebGLRenderer {
 					colorSpace: ColorManagement.workingColorSpace,
 				} );
 
-				transmissionRenderTargets.set( camera, transmissionRenderTarget );
-
 				// debug
 
 				/*
@@ -2066,6 +2068,9 @@ class WebGLRenderer {
 				*/
 
 			}
+
+			const transmissionRenderTarget = transmissionRenderTargets[ viewIndex ];
+			currentRenderState.state.transmissionRenderTarget = transmissionRenderTarget;
 
 			const activeViewport = camera.viewport || _currentViewport;
 			transmissionRenderTarget.setSize( activeViewport.z * _this.transmissionResolutionScale, activeViewport.w * _this.transmissionResolutionScale );
@@ -2797,7 +2802,7 @@ class WebGLRenderer {
 
 				}
 
-				materials.refreshMaterialUniforms( m_uniforms, material, _pixelRatio, _height, currentRenderState.state.transmissionRenderTargets.get( camera ) );
+				materials.refreshMaterialUniforms( m_uniforms, material, _pixelRatio, _height, currentRenderState.state.transmissionRenderTarget );
 
 				// light probe volume
 
